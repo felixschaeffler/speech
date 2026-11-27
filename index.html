@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segmentation exercise</title>
+<style>
+/* VOICE: calm lab handout, clinical and plain
+   IDEA: a Praat sound editor window, stripped to what one exercise needs
+   PICTURE: the editor itself, first thing under the title
+   COLOUR and TYPE: white canvases, ink text, Praat's blue/red/pink accents; system sans + mono for values
+   LAYOUT: title, task, editor full width, then check and measurement side by side */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#15171a);--panel:light-dark(#fff,#1e2125);--ink:light-dark(#1b1c1e,#e8e8e6);--muted:light-dark(#66655f,#a3a29c);--line:light-dark(#d8d6cf,#33363b);--accent:#2457c5;--ok:light-dark(#1d7f46,#4ccb7f);--bad:light-dark(#b8410e,#ff8a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(3vw,12px) 40px}
+h1{font-size:26px;line-height:1.1;margin:0 0 4px}
+.small{font-size:13px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:12px 0}
+ol{margin:6px 0 0;padding-left:20px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;font-size:14px;min-height:36px;padding:4px 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.sep{width:1px;height:24px;background:var(--line);margin:0 3px}
+label.chk{display:inline-flex;gap:5px;align-items:center;user-select:none;margin:0 4px}
+.readout{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:8px 2px 6px;min-height:66px;white-space:pre-wrap}
+.editor{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;color:#1b1c1e}
+canvas{display:block;width:100%;touch-action:none}
+#wave{height:110px;border-bottom:1px solid #ddd}
+#spec{height:270px;border-bottom:1px solid #ddd}
+#labelrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #ddd;background:#f7f7f4}
+#labelrow button{background:#fff;color:#1b1c1e;border-color:#ccc}
+#labelInput{flex:1 1 200px;font:16px ui-monospace,Menlo,Consolas,monospace;padding:5px 8px;border:1px solid #bbb;border-radius:4px;background:#fff;color:#111}
+#tier{height:66px;border-bottom:1px solid #ddd;cursor:pointer}
+#axis{height:24px}
+#scroll{width:100%;margin:8px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 12px}
+.res{margin-top:8px;font-size:14px}.res ul{margin:4px 0;padding-left:18px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+input[type=number]{width:84px;font:inherit;font-size:16px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px}
+details summary{cursor:pointer;color:var(--muted)}
+textarea{width:100%;height:150px;font:12px ui-monospace,monospace;margin-top:6px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Exercise 1 · Segment and label a token</h1>
+<div class="small">Prototype with a synthetic placeholder sound (a made-up “asitu”). All analysis runs in your browser.</div>
+
+<div class="card">
+<strong>Task</strong>
+<ol>
+<li>Play the sound with “▶ All”. <kbd>Tab</kbd> plays the current selection.</li>
+<li>Click in the waveform or spectrogram where a segment starts or ends, then press <kbd>Enter</kbd> or “Add boundary at cursor”. Double-clicking in the tier also adds a boundary.</li>
+<li>Click an interval in the tier and type its label: <b>a</b>, <b>s</b>, <b>i</b>, <b>t</b>, <b>u</b>. Leave silences empty; the closure and burst of <b>t</b> count as one segment.</li>
+<li>Click “Check segmentation”.</li>
+</ol>
+</div>
+
+<div class="card">
+<div class="bar">
+<button id="bPlaySel" class="pri">▶ Selection</button><button id="bPlayVis">▶ Visible</button><button id="bPlayAll">▶ All</button><button id="bStop">■ Stop</button>
+<span class="sep"></span>
+<button id="bZin">Zoom in</button><button id="bZout">Zoom out</button><button id="bZsel">Zoom to selection</button><button id="bZall">Show all</button>
+<span class="sep"></span>
+<label class="chk"><input type="checkbox" id="cPitch" checked>Pitch</label><label class="chk"><input type="checkbox" id="cForm" checked>Formants</label><label class="chk"><input type="checkbox" id="cInt">Intensity</label>
+</div>
+<div class="readout" id="readout">Analysing…</div>
+<div class="editor">
+<canvas id="wave"></canvas>
+<canvas id="spec"></canvas>
+<div id="labelrow"><input id="labelInput" autocomplete="off" spellcheck="false" placeholder="Label: click an interval in the tier below, then type"><button id="bAdd">Add boundary at cursor</button><button id="bDel">Remove selected boundary</button></div>
+<canvas id="tier"></canvas>
+<canvas id="axis"></canvas>
+</div>
+<input type="range" id="scroll" min="0" max="1000" value="0" aria-label="Scroll through the sound">
+<div class="small" style="margin-top:4px">Keys: <kbd>Tab</kbd> play selection · <kbd>Esc</kbd> stop · <kbd>Enter</kbd> boundary at cursor · <kbd>Delete</kbd> remove selected boundary · drag a boundary to move it · <kbd>Shift</kbd>-click extends the selection</div>
+</div>
+
+<div class="grid">
+<div class="card">
+<strong>Check segmentation</strong>
+<div class="bar" style="margin-top:6px"><button id="bCheck" class="pri">Check segmentation</button><span>tolerance</span><input type="number" id="tol" value="20" min="1" max="200"><span>ms</span><label class="chk"><input type="checkbox" id="cKey">Show answer key</label></div>
+<div class="res" id="segRes"></div>
+</div>
+<div class="card" id="measCard">
+<strong>Measure the vowel a</strong>
+<div style="margin-top:4px">Drag across the stable middle of <b>a</b>. The readout shows mean F1 and F2 for the selection. Enter them:</div>
+<div class="bar" style="margin-top:6px"><span>F1</span><input type="number" id="mF1"><span>Hz</span><span>F2</span><input type="number" id="mF2"><span>Hz</span><button id="bMeas">Check values</button></div>
+<div class="res" id="measRes"></div>
+</div>
+</div>
+
+<div class="card">
+<div class="bar"><button id="bTG">Show TextGrid</button><button id="bCopy">Copy TextGrid</button><button id="bReset">Clear tier</button></div>
+<div class="small" style="margin-top:6px">Your tier is kept in this browser if you reload. To keep a record, click “Show all” and take a screenshot, or copy the TextGrid into a text file and open it in Praat.</div>
+<textarea id="tgOut" readonly hidden></textarea>
+<details style="margin-top:10px"><summary>Instructor: try your own sound</summary>
+<div class="bar" style="margin-top:8px"><span>Sound (WAV/MP3)</span><input type="file" id="fSound" accept="audio/*"></div>
+<div class="bar" style="margin-top:6px"><span>Answer key (TextGrid, first interval tier)</span><input type="file" id="fKey" accept=".TextGrid,.textgrid,text/plain"><button id="bBuiltin">Back to built-in sound</button></div>
+<div class="small" id="instrMsg" style="margin-top:4px">The measurement check only applies to the built-in sound.</div>
+</details>
+</div>
+</div>
+
+<script id="dsp">
+// ---------- Signal processing (no DOM) ----------
+function nextPow2(n){let p=1;while(p<n)p<<=1;return p;}
+function fft(re,im){const n=re.length;
+ for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let len=2;len<=n;len<<=1){const ang=-2*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const a=i+k,b=a+h,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr;}}}}
+function gaussWin(N){const w=new Float64Array(N),edge=Math.exp(-12),im=0.5*(N+1);for(let i=1;i<=N;i++)w[i-1]=(Math.exp(-48*(i-im)*(i-im)/((N+1)*(N+1)))-edge)/(1-edge);return w;}
+
+const KEY_SEGS=[{lab:'',t0:0,t1:0.15},{lab:'a',t0:0.15,t1:0.40},{lab:'s',t0:0.40,t1:0.55},{lab:'i',t0:0.55,t1:0.80},{lab:'t',t0:0.80,t1:0.90},{lab:'u',t0:0.90,t1:1.15},{lab:'',t0:1.15,t1:1.30}];
+
+function synthToken(fs){
+ const segs=KEY_SEGS,dur=1.30,N=Math.round(dur*fs);
+ const V={a:[750,1220,2600,3400,4300],i:[290,2250,2950,3500,4300],u:[330,820,2300,3300,4300]};
+ const BW=[70,90,130,180,250],LOC=[350,1750,2700,3400,4300];
+ const vowels=segs.filter(s=>V[s.lab]);
+ let seed=12345;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const gauss=()=>{let u=0;while(u===0)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd());};
+ const c01=v=>v<=0?0:v>=1?1:0.5-0.5*Math.cos(Math.PI*v);
+ const ramp=(t,t0,t1,r)=>Math.min(c01((t-t0+r)/(2*r)),c01((t1+r-t)/(2*r)));
+ const isC=l=>l==='s'||l==='t';
+ const f0=t=>145-35*(t-0.15)+10*Math.exp(-(((t-0.66)/0.07)**2));
+ const voiced=new Float64Array(N),s1=new Float64Array(5),s2=new Float64Array(5);
+ let phase=0,prevG=0,jit=1;const F=V.a.slice();
+ for(let n=0;n<N;n++){const t=n/fs;let amp=0,cur=null;
+  for(const v of vowels){const a=ramp(t,v.t0,v.t1,0.012);if(a>amp)amp=a;if(t>=v.t0-0.03&&t<=v.t1+0.03)cur=v;}
+  if(cur){const ix=segs.indexOf(cur),L=segs[ix-1],R=segs[ix+1],tr=0.04;let w=0;
+   if(L&&isC(L.lab))w=Math.max(w,1-Math.min(1,Math.max(0,(t-cur.t0)/tr)));
+   if(R&&isC(R.lab))w=Math.max(w,1-Math.min(1,Math.max(0,(cur.t1-t)/tr)));
+   for(let k=0;k<5;k++)F[k]=V[cur.lab][k]*(1-0.5*w)+LOC[k]*0.5*w;}
+  phase+=f0(t)*jit/fs;if(phase>=1){phase-=1;jit=1+0.006*gauss();}
+  const p=phase,Tp=0.42,Tn=0.16;
+  const g=p<Tp?0.5*(1-Math.cos(Math.PI*p/Tp)):p<Tp+Tn?Math.cos(Math.PI*(p-Tp)/(2*Tn)):0;
+  let x=(g-prevG)*amp+0.004*gauss()*amp;prevG=g;
+  for(let k=0;k<5;k++){const r=Math.exp(-Math.PI*BW[k]/fs),C=-r*r,B=2*r*Math.cos(2*Math.PI*F[k]/fs),A=1-B-C,y=A*x+B*s1[k]+C*s2[k];s2[k]=s1[k];s1[k]=y;x=y;}
+  voiced[n]=x;}
+ const reson=(a,Fq,B)=>{const r=Math.exp(-Math.PI*B/fs),C=-r*r,Bc=2*r*Math.cos(2*Math.PI*Fq/fs),A=1-Bc-C;let y1=0,y2=0;for(let n=0;n<a.length;n++){const y=A*a[n]+Bc*y1+C*y2;y2=y1;y1=y;a[n]=y;}};
+ const sSeg=segs[2],fric=new Float64Array(N),burst=new Float64Array(N);
+ for(let n=0;n<N;n++){const t=n/fs;fric[n]=gauss()*ramp(t,sSeg.t0,sSeg.t1,0.012);
+  burst[n]=t<0.875||t>0.91?0:gauss()*Math.exp(-(t-0.875)/0.008)*Math.min(1,(t-0.875)/0.0008);}
+ reson(fric,5300,1200);reson(fric,6400,1600);for(let n=N-1;n>0;n--)fric[n]-=fric[n-1];
+ reson(burst,3900,2500);
+ const peak=a=>{let m=0;for(const v of a)m=Math.max(m,Math.abs(v));return m||1;};
+ const pv=peak(voiced),pf=peak(fric),pb=peak(burst),out=new Float32Array(N);
+ for(let n=0;n<N;n++)out[n]=0.6*voiced[n]/pv+0.22*fric[n]/pf+0.3*burst[n]/pb+0.0001*gauss();
+ return out;}
+
+function analysePitch(x,fs,floor=75,ceil=500){
+ const dt=0.75/floor,winDur=3/floor,N=Math.round(winDur*fs),nfft=nextPow2(2*N),dur=x.length/fs;
+ const win=new Float64Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*(i+0.5)/N);
+ const re=new Float64Array(nfft),im=new Float64Array(nfft);
+ const acf=b=>{re.fill(0);im.fill(0);for(let i=0;i<N;i++)re[i]=b[i];fft(re,im);for(let i=0;i<nfft;i++){re[i]=re[i]*re[i]+im[i]*im[i];im[i]=0;}fft(re,im);return re;};
+ const rw=Float64Array.from(acf(win));const rw0=rw[0];for(let i=0;i<nfft;i++)rw[i]/=rw0;
+ let gp=0;for(let i=0;i<x.length;i++)gp=Math.max(gp,Math.abs(x[i]));gp=gp||1;
+ const minLag=Math.max(2,Math.floor(fs/ceil)),maxLag=Math.min(Math.ceil(fs/floor),N-2);
+ const nF=Math.max(1,Math.floor((dur-winDur)/dt)+1),t1=winDur/2+((dur-winDur)-(nF-1)*dt)/2;
+ const VT=0.45,ST=0.03,OC=0.01,OJC=0.35,VUC=0.14,MAXC=15,frames=[],buf=new Float64Array(N),rn=new Float64Array(maxLag+2);
+ for(let f=0;f<nF;f++){const tc=t1+f*dt,st=Math.round(tc*fs-N/2);let mean=0;
+  for(let i=0;i<N;i++){const j=st+i;mean+=(j>=0&&j<x.length)?x[j]:0;}mean/=N;let lp=0;
+  for(let i=0;i<N;i++){const j=st+i,v=((j>=0&&j<x.length)?x[j]:0)-mean;buf[i]=v*win[i];lp=Math.max(lp,Math.abs(v));}
+  const unv={f:0,s:VT+Math.max(0,2-(lp/gp)/(ST/(1+VT)))},vc=[];
+  const r=acf(buf),r0=r[0];
+  if(r0>0){for(let k=minLag-1;k<=maxLag+1;k++)rn[k]=r[k]/r0/rw[k];
+   for(let k=minLag;k<=maxLag;k++){if(rn[k]>rn[k-1]&&rn[k]>=rn[k+1]&&rn[k]>0.5*VT){
+    const dr=0.5*(rn[k+1]-rn[k-1]),d2=2*rn[k]-rn[k-1]-rn[k+1],fr=d2>0?dr/d2:0;let val=rn[k]+0.5*dr*fr;if(val>1)val=1/val;
+    const lag=(k+fr)/fs;vc.push({f:1/lag,s:val-OC*Math.log2(floor*lag)});}}}
+  vc.sort((a,b)=>b.s-a.s);frames.push({t:tc,c:[unv,...vc.slice(0,MAXC-1)]});}
+ const tsf=0.01/dt;let prev=frames[0].c.map(c=>c.s);const back=[];
+ for(let f=1;f<nF;f++){const cc=frames[f].c,pc=frames[f-1].c,cur=[],bk=[];
+  for(let j=0;j<cc.length;j++){let best=-Infinity,bi=0;for(let i=0;i<pc.length;i++){const a=pc[i].f,b=cc[j].f;
+    const cost=(a===0&&b===0)?0:(a===0||b===0)?VUC*tsf:OJC*tsf*Math.abs(Math.log2(b/a));const v=prev[i]-cost;if(v>best){best=v;bi=i;}}
+   cur[j]=best+cc[j].s;bk[j]=bi;}back.push(bk);prev=cur;}
+ let bi=0;for(let j=1;j<prev.length;j++)if(prev[j]>prev[bi])bi=j;
+ const out=new Array(nF);for(let f=nF-1;f>=0;f--){out[f]={t:frames[f].t,f0:frames[f].c[bi].f};if(f>0)bi=back[f-1][bi];}
+ // clean-up (not in Praat): split voiced runs at jumps over 1.6x and drop pieces shorter than 4 frames
+ let s=0;while(s<nF){if(out[s].f0===0){s++;continue;}let e=s;while(e+1<nF&&out[e+1].f0>0&&Math.max(out[e+1].f0/out[e].f0,out[e].f0/out[e+1].f0)<1.6)e++;
+  if(e-s+1<4)for(let k=s;k<=e;k++)out[k].f0=0;s=e+1;}
+ return {dt,frames:out};}
+
+function resample(x,fin,fout){
+ if(fin===fout)return Float64Array.from(x);
+ const ratio=fin/fout,cut=Math.min(1,fout/fin)*0.95,L=Math.ceil(12/cut),n=Math.floor(x.length/ratio),y=new Float64Array(n);
+ for(let i=0;i<n;i++){const t=i*ratio,c=Math.floor(t);let s=0;
+  for(let k=c-L+1;k<=c+L;k++){if(k<0||k>=x.length)continue;const d=t-k,a=Math.PI*cut*d,sc=d===0?1:Math.sin(a)/a;s+=x[k]*cut*sc*(0.5+0.5*Math.cos(Math.PI*d/(L+1)));}
+  y[i]=s;}return y;}
+
+function burg(data,m){const n=data.length,x=new Float64Array(n+1);for(let i=0;i<n;i++)x[i+1]=data[i];
+ const wk1=new Float64Array(n+1),wk2=new Float64Array(n+1),wkm=new Float64Array(m+1),d=new Float64Array(m+1);
+ wk1[1]=x[1];wk2[n-1]=x[n];for(let j=2;j<=n-1;j++){wk1[j]=x[j];wk2[j-1]=x[j];}
+ for(let k=1;k<=m;k++){let num=0,den=0;for(let j=1;j<=n-k;j++){num+=wk1[j]*wk2[j];den+=wk1[j]*wk1[j]+wk2[j]*wk2[j];}
+  d[k]=den>0?2*num/den:0;for(let i=1;i<=k-1;i++)d[i]=wkm[i]-d[k]*wkm[k-i];if(k===m)break;
+  for(let i=1;i<=k;i++)wkm[i]=d[i];
+  for(let j=1;j<=n-k-1;j++){wk1[j]-=wkm[k]*wk2[j];wk2[j]=wk2[j+1]-wkm[k]*wk1[j+1];}}
+ return d;}
+
+function polyRoots(c){const m=c.length-1,zr=new Float64Array(m),zi=new Float64Array(m);
+ for(let k=0;k<m;k++){const a=2*Math.PI*k/m+0.4;zr[k]=0.9*Math.cos(a);zi[k]=0.9*Math.sin(a);}
+ for(let it=0;it<500;it++){let mx=0;
+  for(let i=0;i<m;i++){let pr=1,pi=0;for(let k=1;k<=m;k++){const nr=pr*zr[i]-pi*zi[i]+c[k],ni=pr*zi[i]+pi*zr[i];pr=nr;pi=ni;}
+   let dr=1,di=0;for(let j=0;j<m;j++){if(j===i)continue;const ar=zr[i]-zr[j],ai=zi[i]-zi[j],nr=dr*ar-di*ai,ni=dr*ai+di*ar;dr=nr;di=ni;}
+   const den=dr*dr+di*di;if(den===0)continue;const qr=(pr*dr+pi*di)/den,qi=(pi*dr-pr*di)/den;
+   zr[i]-=qr;zi[i]-=qi;mx=Math.max(mx,Math.hypot(qr,qi));}
+  if(mx<1e-10)break;}
+ return [zr,zi];}
+
+function analyseFormants(x,fs,maxF=5500,nForm=5,winLen=0.025){
+ const fs2=2*maxF,y=resample(x,fs,fs2),a=Math.exp(-2*Math.PI*50/fs2);for(let i=y.length-1;i>0;i--)y[i]-=a*y[i-1];
+ const dt=winLen/4,N=Math.round(2*winLen*fs2),dur=x.length/fs,w=gaussWin(N);
+ const nF=Math.max(1,Math.floor((dur-2*winLen)/dt)+1),t1=winLen+((dur-2*winLen)-(nF-1)*dt)/2;
+ const frames=[],buf=new Float64Array(N);let maxE=0;
+ for(let f=0;f<nF;f++){const tc=t1+f*dt,st=Math.round(tc*fs2-N/2);let e=0;
+  for(let i=0;i<N;i++){const j=st+i,v=(j>=0&&j<y.length)?y[j]:0;buf[i]=v*w[i];e+=buf[i]*buf[i];}
+  const fm=[];
+  if(e>0){const d=burg(buf,2*nForm),c=new Float64Array(2*nForm+1);c[0]=1;for(let k=1;k<=2*nForm;k++)c[k]=-d[k];
+   const [zr,zi]=polyRoots(c);
+   for(let k=0;k<zr.length;k++){let r=zr[k],q=zi[k];if(!(q>0))continue;let mod=Math.hypot(r,q);if(mod>1){r/=mod*mod;q/=mod*mod;mod=1/mod;}
+    const fq=Math.atan2(q,r)*fs2/(2*Math.PI),bw=-Math.log(mod)*fs2/Math.PI;if(fq>50&&fq<maxF-50)fm.push({f:fq,b:bw});}
+   fm.sort((p,q)=>p.f-q.f);}
+  frames.push({t:tc,fm:fm.slice(0,nForm),e});maxE=Math.max(maxE,e);}
+ for(const fr of frames)fr.ok=fr.e>0&&10*Math.log10(fr.e/maxE)>-30;
+ return {dt,frames};}
+
+function analyseIntensity(x,fs){const dt=0.008,N=Math.round(0.032*fs),dur=x.length/fs,w=new Float64Array(N);let sw=0;
+ for(let i=0;i<N;i++){w[i]=0.5-0.5*Math.cos(2*Math.PI*(i+0.5)/N);sw+=w[i];}
+ const nF=Math.max(1,Math.floor((dur-0.032)/dt)+1),frames=[];
+ for(let f=0;f<nF;f++){const tc=0.016+f*dt,st=Math.round(tc*fs-N/2);let m=0;for(let i=0;i<N;i++)m+=x[st+i]||0;m/=N;let s=0;
+  for(let i=0;i<N;i++){const v=(x[st+i]||0)-m;s+=w[i]*v*v;}frames.push({t:tc,db:10*Math.log10(s/sw/4e-10+1e-12)});}
+ return {dt,frames};}
+
+function spectrogramData(x,fs,fmaxWanted=5000){
+ const dur=x.length/fs,N=Math.round(0.01*fs),nfft=nextPow2(Math.max(N,Math.ceil(fs/20))),df=fs/nfft;
+ const fmax=Math.min(fmaxWanted,fs/2),nb=Math.floor(fmax/df)+1,dt=Math.max(0.002,dur/3000),nF=Math.floor(dur/dt)+1,w=gaussWin(N);
+ const re=new Float64Array(nfft),im=new Float64Array(nfft),P=new Float32Array(nF*nb);let mx=-Infinity;
+ for(let f=0;f<nF;f++){const st=Math.round(f*dt*fs-N/2);re.fill(0);im.fill(0);
+  for(let i=0;i<N;i++){const j=st+i;re[i]=(j>=0&&j<x.length)?x[j]*w[i]:0;}fft(re,im);
+  for(let b=0;b<nb;b++){const db=10*Math.log10(re[b]*re[b]+im[b]*im[b]+1e-30)+6*Math.log2(Math.max(b*df,50)/1000);P[f*nb+b]=db;if(db>mx)mx=db;}}
+ return {P,nF,nb,dt,fmax:(nb-1)*df,max:mx};}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv={wave:$('wave'),spec:$('spec'),tier:$('tier'),axis:$('axis')},ctx={},dims={};
+for(const k in cv)ctx[k]=cv[k].getContext('2d');
+const labelInput=$('labelInput'),STORE='sound-editor-proto-ex1';
+const S={x:null,fs:16000,dur:1,view:[0,1],sel:[0,0],cursor:0,bounds:[],labels:[''],selInt:-1,selBound:-1,check:null,key:null,an:null,builtIn:true,playT:null,mouseF:null,maxAbs:1,measRef:null};
+const f3=v=>v.toFixed(3),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tx=(t,w)=>(t-S.view[0])/(S.view[1]-S.view[0])*w, xt=(x,w)=>S.view[0]+x/w*(S.view[1]-S.view[0]);
+const clampT=t=>Math.max(0,Math.min(S.dur,t));
+const intv=i=>[i===0?0:S.bounds[i-1],i===S.bounds.length?S.dur:S.bounds[i]];
+const intervalAt=t=>{let i=0;while(i<S.bounds.length&&S.bounds[i]<t)i++;return i;};
+
+function specImage(sp){const c=document.createElement('canvas');c.width=sp.nF;c.height=sp.nb;const g=c.getContext('2d'),img=g.createImageData(sp.nF,sp.nb),DR=70;
+ for(let f=0;f<sp.nF;f++)for(let b=0;b<sp.nb;b++){const v=Math.max(0,Math.min(1,(sp.max-sp.P[f*sp.nb+b])/DR)),gr=Math.round(255*v),o=((sp.nb-1-b)*sp.nF+f)*4;img.data[o]=img.data[o+1]=img.data[o+2]=gr;img.data[o+3]=255;}
+ g.putImageData(img,0,0);sp.canvas=c;return sp;}
+
+function setSound(x,fs,builtIn){
+ stop();S.x=x;S.fs=fs;S.dur=x.length/fs;S.view=[0,S.dur];S.sel=[0,0];S.cursor=0;S.builtIn=builtIn;S.check=null;S.selInt=-1;S.selBound=-1;S.an=null;audioBuf=null;
+ S.maxAbs=0;for(let i=0;i<x.length;i++)S.maxAbs=Math.max(S.maxAbs,Math.abs(x[i]));S.maxAbs=S.maxAbs||1;
+ S.bounds=[];S.labels=[''];
+ if(builtIn){S.key={bounds:KEY_SEGS.slice(1).map(s=>s.t0),labels:KEY_SEGS.map(s=>s.lab)};load();}else S.key=null;
+ $('measCard').style.display=builtIn?'':'none';$('segRes').innerHTML='';$('measRes').innerHTML='';$('readout').textContent='Analysing…';
+ syncLabel();updateScroll();drawAll();
+ setTimeout(()=>{S.an={pitch:analysePitch(x,fs),formants:analyseFormants(x,fs),intensity:analyseIntensity(x,fs),spec:specImage(spectrogramData(x,fs))};
+  if(builtIn){const a=KEY_SEGS[1],L=a.t1-a.t0;S.measRef=meansOver(a.t0+0.25*L,a.t1-0.25*L).F;}
+  drawAll();readout();},30);}
+
+function save(){if(!S.builtIn)return;try{localStorage.setItem(STORE,JSON.stringify({b:S.bounds,l:S.labels}));}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(o&&Array.isArray(o.b)&&Array.isArray(o.l)&&o.l.length===o.b.length+1&&o.b.every((v,i)=>typeof v==='number'&&v>0&&v<S.dur&&(i===0||v>o.b[i-1]))){S.bounds=o.b;S.labels=o.l.map(String);}}catch(e){}}
+
+// ---------- values ----------
+function nearest(frames,dt,t){if(!frames.length)return null;const i=Math.round((t-frames[0].t)/dt);return frames[Math.max(0,Math.min(frames.length-1,i))];}
+function valuesAt(t){const A=S.an,p=nearest(A.pitch.frames,A.pitch.dt,t),f=nearest(A.formants.frames,A.formants.dt,t);
+ return {f0:p&&p.f0>0?p.f0:null,F:[0,1,2].map(k=>f&&f.ok&&f.fm[k]?f.fm[k].f:null)};}
+function meansOver(a,b){const A=S.an;let s=0,n=0;for(const p of A.pitch.frames)if(p.t>=a&&p.t<=b&&p.f0>0){s+=p.f0;n++;}
+ const F=[0,1,2].map(k=>{let s2=0,n2=0;for(const f of A.formants.frames)if(f.t>=a&&f.t<=b&&f.ok&&f.fm[k]){s2+=f.fm[k].f;n2++;}return n2?s2/n2:null;});
+ return {f0:n?s/n:null,F};}
+const hz=v=>v==null?'—':Math.round(v)+' Hz';
+const fmt=v=>`F0 ${hz(v.f0)}   F1 ${hz(v.F[0])}   F2 ${hz(v.F[1])}   F3 ${hz(v.F[2])}`;
+function readout(){if(!S.an)return;const L=S.sel[1]-S.sel[0];
+ let s=`Cursor ${f3(S.cursor)} s`+(L>0.0005?`   Selection ${f3(S.sel[0])}–${f3(S.sel[1])} s (${f3(L)} s)`:'')+(S.mouseF!=null?`   Mouse ${Math.round(S.mouseF)} Hz`:'');
+ s+='\nAt cursor:       '+fmt(valuesAt(S.cursor));
+ s+='\nSelection mean:  '+(L>0.0005?fmt(meansOver(S.sel[0],S.sel[1])):'drag across a stretch of sound');
+ $('readout').textContent=s;}
+
+// ---------- drawing ----------
+function resize(){const dpr=window.devicePixelRatio||1;for(const k in cv){const c=cv[k],w=c.clientWidth,h=c.clientHeight;c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);ctx[k].setTransform(dpr,0,0,dpr,0,0);dims[k]={w,h};}drawAll();}
+function drawSel(g,w,h){const L=S.sel[1]-S.sel[0];if(L>0){g.fillStyle='rgba(236,72,128,.17)';const a=tx(S.sel[0],w),b=tx(S.sel[1],w);g.fillRect(a,0,b-a,h);}}
+function drawMarks(g,w,h){g.save();g.setLineDash([3,3]);g.lineWidth=1;g.strokeStyle='rgba(36,87,197,.55)';
+ for(const b of S.bounds){const x=tx(b,w);if(x<0||x>w)continue;g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,h);g.stroke();}
+ const cx=tx(S.cursor,w);if(cx>=0&&cx<=w){g.strokeStyle='#d61f1f';g.beginPath();g.moveTo(cx+.5,0);g.lineTo(cx+.5,h);g.stroke();}g.restore();
+ if(S.playT!=null){const px=tx(S.playT,w);g.strokeStyle='#0a7d32';g.lineWidth=1.5;g.beginPath();g.moveTo(px,0);g.lineTo(px,h);g.stroke();}}
+function tag(g,text,x,y,align,color){g.font='11px system-ui,sans-serif';g.textAlign=align;g.textBaseline='middle';const m=g.measureText(text).width,bx=align==='right'?x-m-3:align==='center'?x-m/2-3:x-3;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(bx,y-7,m+6,14);g.fillStyle=color;g.fillText(text,x,y);}
+function drawWave(){const g=ctx.wave,{w,h}=dims.wave;g.fillStyle='#fff';g.fillRect(0,0,w,h);if(!S.x)return;drawSel(g,w,h);
+ const [v0,v1]=S.view,fs=S.fs,x=S.x,mid=h/2,sc=(h/2-6)/S.maxAbs,spp=(v1-v0)*fs/w;
+ g.strokeStyle='#e2e2e2';g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(w,mid);g.stroke();
+ g.strokeStyle='#1b1c1e';g.beginPath();
+ if(spp>=1){for(let px=0;px<w;px++){const a=Math.max(0,Math.floor(v0*fs+px*spp)-1),b=Math.min(x.length,Math.floor(v0*fs+(px+1)*spp)+1);let mn=Infinity,mx=-Infinity;for(let i=a;i<b;i++){const s=x[i];if(s<mn)mn=s;if(s>mx)mx=s;}if(mn===Infinity)continue;g.moveTo(px+.5,mid-mx*sc);g.lineTo(px+.5,mid-mn*sc+.5);}}
+ else{const i0=Math.max(0,Math.floor(v0*fs)),i1=Math.min(x.length-1,Math.ceil(v1*fs));for(let i=i0;i<=i1;i++){const px=(i/fs-v0)/(v1-v0)*w,py=mid-x[i]*sc;i===i0?g.moveTo(px,py):g.lineTo(px,py);}}
+ g.stroke();drawMarks(g,w,h);}
+function curve(g,w,h,pts,lo,hi,color){for(const pass of [0,1]){g.strokeStyle=pass?color:'rgba(255,255,255,.9)';g.lineWidth=pass?2:5;g.beginPath();let pen=false;
+ for(const [t,v] of pts){if(v==null||t<S.view[0]-0.05||t>S.view[1]+0.05){pen=false;continue;}const X=tx(t,w),Y=h*(1-(v-lo)/(hi-lo));if(pen)g.lineTo(X,Y);else{g.moveTo(X,Y);pen=true;}}g.stroke();}}
+function drawSpec(){const g=ctx.spec,{w,h}=dims.spec;g.fillStyle='#fff';g.fillRect(0,0,w,h);const A=S.an;
+ if(!A){g.fillStyle='#888';g.font='13px system-ui';g.textAlign='left';g.fillText('Analysing…',10,20);return;}
+ const sp=A.spec;g.imageSmoothingEnabled=true;g.drawImage(sp.canvas,S.view[0]/sp.dt+0.5,0,(S.view[1]-S.view[0])/sp.dt,sp.nb,0,0,w,h);
+ drawSel(g,w,h);const fmax=sp.fmax;
+ if($('cForm').checked){g.fillStyle='#e0262b';for(const fr of A.formants.frames){if(!fr.ok||fr.t<S.view[0]||fr.t>S.view[1])continue;const X=tx(fr.t,w);for(const q of fr.fm){if(q.f>fmax)continue;g.beginPath();g.arc(X,h*(1-q.f/fmax),1.9,0,7);g.fill();}}}
+ if($('cInt').checked)curve(g,w,h,A.intensity.frames.map(f=>[f.t,f.db]),50,100,'#c99700');
+ if($('cPitch').checked)curve(g,w,h,A.pitch.frames.map(f=>[f.t,f.f0>0?f.f0:null]),75,500,'#1749c9');
+ tag(g,Math.round(fmax)+' Hz',4,9,'left','#333');tag(g,'0 Hz',4,h-9,'left','#333');
+ if($('cPitch').checked){tag(g,'500 Hz',w-4,9,'right','#1749c9');tag(g,'75 Hz',w-4,h-9,'right','#1749c9');}
+ if($('cInt').checked){tag(g,'100 dB',w-4,25,'right','#9a7300');tag(g,'50 dB',w-4,h-25,'right','#9a7300');}
+ if(S.mouseF!=null){const Y=h*(1-S.mouseF/fmax);g.save();g.setLineDash([2,3]);g.strokeStyle='#d61f1f';g.beginPath();g.moveTo(0,Y);g.lineTo(w,Y);g.stroke();g.restore();tag(g,Math.round(S.mouseF)+' Hz',60,Y,'left','#d61f1f');}
+ drawMarks(g,w,h);}
+function drawTier(){const g=ctx.tier,{w,h}=dims.tier;g.fillStyle='#fff';g.fillRect(0,0,w,h);if(!S.x)return;
+ for(let i=0;i<S.labels.length;i++){const [a,b]=intv(i),x0=tx(a,w),x1=tx(b,w);if(x1<0||x0>w)continue;
+  if(i===S.selInt){g.fillStyle='#fff0a0';g.fillRect(x0,0,x1-x0,h);}
+  if(S.labels[i]){g.fillStyle='#111';g.font='600 17px ui-monospace,Menlo,Consolas,monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(S.labels[i],(Math.max(x0,0)+Math.min(x1,w))/2,h/2+6,Math.max(10,x1-x0-4));}}
+ if($('cKey').checked&&S.key){g.save();g.setLineDash([4,3]);g.strokeStyle='#1d7f46';g.lineWidth=1.5;for(const b of S.key.bounds){const X=tx(b,w);g.beginPath();g.moveTo(X,0);g.lineTo(X,h);g.stroke();}g.restore();}
+ S.bounds.forEach((b,i)=>{const X=tx(b,w);if(X<-5||X>w+5)return;let col='#2457c5';if(S.check)col=S.check.sj[i]>=0?'#1d7f46':'#c2410c';if(i===S.selBound)col='#d61f69';
+  g.strokeStyle=col;g.lineWidth=i===S.selBound?3:2;g.beginPath();g.moveTo(X,0);g.lineTo(X,h);g.stroke();g.fillStyle=col;g.beginPath();g.arc(X,6,4.5,0,7);g.fill();});
+ if($('cKey').checked&&S.key)S.key.labels.forEach((lab,i)=>{if(!lab)return;const a=i?S.key.bounds[i-1]:0,b=i<S.key.bounds.length?S.key.bounds[i]:S.dur;tag(g,'key: '+lab,(tx(a,w)+tx(b,w))/2,16,'center','#1d7f46');});
+ g.fillStyle='#9a978f';g.font='11px system-ui';g.textAlign='left';g.textBaseline='bottom';g.fillText('segments',4,h-3);}
+function drawAxis(){const g=ctx.axis,{w,h}=dims.axis;g.fillStyle='#fafaf8';g.fillRect(0,0,w,h);const [v0,v1]=S.view,span=v1-v0,target=span/Math.max(1,w/90),p=Math.pow(10,Math.floor(Math.log10(target)));
+ let st=10*p;for(const m of [1,2,5,10])if(m*p>=target){st=m*p;break;}const dec=Math.max(0,-Math.floor(Math.log10(st)+1e-9));
+ g.strokeStyle='#999';g.fillStyle='#444';g.font='11px system-ui';g.textAlign='center';g.textBaseline='top';
+ for(let t=Math.ceil(v0/st-1e-9)*st;t<=v1+1e-9;t+=st){const X=tx(t,w);g.beginPath();g.moveTo(X+.5,0);g.lineTo(X+.5,5);g.stroke();if(X>14&&X<w-14)g.fillText(t.toFixed(dec)+' s',X,7);}}
+function drawAll(){if(!dims.wave)return;drawWave();drawSpec();drawTier();drawAxis();}
+
+// ---------- view ----------
+function updateScroll(){const span=S.view[1]-S.view[0],sc=$('scroll');if(span>=S.dur-1e-9){sc.disabled=true;sc.value=0;}else{sc.disabled=false;sc.value=Math.round(S.view[0]/(S.dur-span)*1000);}}
+function setView(a,b){const span=Math.min(S.dur,Math.max(0.005,b-a));a=Math.max(0,Math.min(a,S.dur-span));S.view=[a,a+span];updateScroll();drawAll();readout();}
+$('scroll').addEventListener('input',e=>{const span=S.view[1]-S.view[0],st=e.target.value/1000*(S.dur-span);S.view=[st,st+span];drawAll();});
+function focusT(){const L=S.sel[1]-S.sel[0];if(L>0)return (S.sel[0]+S.sel[1])/2;if(S.cursor>=S.view[0]&&S.cursor<=S.view[1])return S.cursor;return (S.view[0]+S.view[1])/2;}
+$('bZin').onclick=()=>{const c=focusT(),s=(S.view[1]-S.view[0])/2;setView(c-s/2,c+s/2);};
+$('bZout').onclick=()=>{const c=(S.view[0]+S.view[1])/2,s=(S.view[1]-S.view[0])*2;setView(c-s/2,c+s/2);};
+$('bZsel').onclick=()=>{if(S.sel[1]-S.sel[0]>0.005)setView(S.sel[0],S.sel[1]);};
+$('bZall').onclick=()=>setView(0,S.dur);
+for(const k of ['wave','spec','tier'])cv[k].addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&S.view[1]-S.view[0]<S.dur){e.preventDefault();const span=S.view[1]-S.view[0];setView(S.view[0]+e.deltaX/dims[k].w*span,S.view[1]+e.deltaX/dims[k].w*span);}},{passive:false});
+
+// ---------- audio ----------
+let AC=null,audioBuf=null,node=null,playStart=0,playFrom=0,playTo=0,raf=0;
+function getAC(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();}if(AC.state==='suspended')AC.resume().catch(()=>{});return AC;}
+document.addEventListener('pointerdown',getAC,{once:true});
+function play(t0,t1){stop();if(t1-t0<0.005||!S.x)return;const ac=getAC();if(!ac)return;
+ try{if(!audioBuf){audioBuf=ac.createBuffer(1,S.x.length,S.fs);audioBuf.copyToChannel(S.x instanceof Float32Array?S.x:Float32Array.from(S.x),0);}
+  const n=ac.createBufferSource();n.buffer=audioBuf;n.connect(ac.destination);node=n;playStart=ac.currentTime;playFrom=t0;playTo=t1;n.start(0,t0,t1-t0);
+  n.onended=()=>{if(node===n){node=null;S.playT=null;cancelAnimationFrame(raf);drawAll();}};
+  const tick=()=>{if(node!==n)return;S.playT=playFrom+(ac.currentTime-playStart);if(S.playT>playTo){S.playT=null;drawAll();return;}drawWave();drawSpec();raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
+ }catch(e){$('readout').textContent='Audio playback was refused by the browser: '+e.message;}}
+function stop(){if(node){const n=node;node=null;try{n.onended=null;n.stop();}catch(e){}}cancelAnimationFrame(raf);S.playT=null;drawAll();}
+function playSel(){if(S.sel[1]-S.sel[0]>0.002)play(S.sel[0],S.sel[1]);else play(Math.max(S.view[0],Math.min(S.cursor,S.view[1])),S.view[1]);}
+$('bPlaySel').onclick=playSel;$('bPlayVis').onclick=()=>play(S.view[0],S.view[1]);$('bPlayAll').onclick=()=>play(0,S.dur);$('bStop').onclick=stop;
+
+// ---------- selection in waveform/spectrogram ----------
+let drag=null;
+for(const k of ['wave','spec']){const c=cv[k];
+ c.addEventListener('pointerdown',e=>{if(!S.x)return;const t=clampT(xt(e.offsetX,dims[k].w));c.setPointerCapture(e.pointerId);
+  if(e.shiftKey){const anchor=Math.abs(t-S.sel[0])>Math.abs(t-S.sel[1])?S.sel[0]:S.sel[1];drag={anchor,x0:e.offsetX,moved:true};S.sel=[Math.min(anchor,t),Math.max(anchor,t)];}
+  else drag={anchor:t,x0:e.offsetX,moved:false};drawAll();readout();});
+ c.addEventListener('pointermove',e=>{if(k==='spec'&&S.an)S.mouseF=Math.max(0,(1-e.offsetY/dims.spec.h)*S.an.spec.fmax);
+  if(drag){if(Math.abs(e.offsetX-drag.x0)>3)drag.moved=true;if(drag.moved){const t=clampT(xt(e.offsetX,dims[k].w));S.sel=[Math.min(drag.anchor,t),Math.max(drag.anchor,t)];}}
+  if(!node){drawWave();drawSpec();}readout();});
+ c.addEventListener('pointerup',e=>{if(!drag)return;if(!drag.moved){const t=clampT(xt(e.offsetX,dims[k].w));S.cursor=t;S.sel=[t,t];}else S.cursor=S.sel[0];drag=null;drawAll();readout();});
+ c.addEventListener('pointerleave',()=>{if(k==='spec'){S.mouseF=null;if(!node)drawSpec();readout();}});}
+
+// ---------- tier ----------
+function syncLabel(){const v=S.selInt>=0?S.labels[S.selInt]:'';if(labelInput.value!==v)labelInput.value=v;}
+function tierChanged(){const had=!!S.check;S.check=null;if(had&&!$('segRes').querySelector('.stale'))$('segRes').insertAdjacentHTML('afterbegin','<div class="small stale">The tier has changed since this check. Check again.</div>');save();syncLabel();drawAll();}
+function addBoundary(t){if(!S.x||!(t>0.0005&&t<S.dur-0.0005)||S.bounds.some(b=>Math.abs(b-t)<0.0005))return;
+ const i=intervalAt(t);S.bounds.splice(i,0,t);S.labels.splice(i+1,0,'');S.selBound=i;S.selInt=i+1;S.cursor=t;S.sel=[t,t];tierChanged();readout();}
+function removeBoundary(i){if(i<0||i>=S.bounds.length)return;const merged=S.labels[i]+S.labels[i+1];S.bounds.splice(i,1);S.labels.splice(i,2,merged);S.selBound=-1;S.selInt=i;tierChanged();}
+const nearBound=(px,w)=>{let bi=-1,bd=7;S.bounds.forEach((b,i)=>{const d=Math.abs(tx(b,w)-px);if(d<bd){bd=d;bi=i;}});return bi;};
+let tdrag=null;
+cv.tier.addEventListener('mousedown',e=>e.preventDefault());
+cv.tier.addEventListener('pointerdown',e=>{if(!S.x)return;const w=dims.tier.w,t=clampT(xt(e.offsetX,w)),bi=nearBound(e.offsetX,w);
+ if(bi>=0){S.selBound=bi;S.selInt=-1;tdrag={i:bi,moved:false};cv.tier.setPointerCapture(e.pointerId);S.cursor=S.bounds[bi];S.sel=[S.cursor,S.cursor];labelInput.blur();}
+ else{const i=intervalAt(t),[a,b]=intv(i);S.selInt=i;S.selBound=-1;S.sel=[a,b];S.cursor=t;labelInput.focus();}
+ syncLabel();drawAll();readout();});
+cv.tier.addEventListener('pointermove',e=>{const w=dims.tier.w;if(!tdrag){cv.tier.style.cursor=nearBound(e.offsetX,w)>=0?'ew-resize':'pointer';return;}
+ const i=tdrag.i,lo=(i>0?S.bounds[i-1]:0)+0.001,hi=(i<S.bounds.length-1?S.bounds[i+1]:S.dur)-0.001,t=Math.min(hi,Math.max(lo,xt(e.offsetX,w)));
+ S.bounds[i]=t;tdrag.moved=true;S.cursor=t;S.sel=[t,t];S.check=null;drawAll();readout();});
+cv.tier.addEventListener('pointerup',()=>{if(tdrag&&tdrag.moved)tierChanged();tdrag=null;});
+cv.tier.addEventListener('dblclick',e=>{const w=dims.tier.w;if(nearBound(e.offsetX,w)>=0)return;addBoundary(clampT(xt(e.offsetX,w)));labelInput.focus();});
+labelInput.addEventListener('input',()=>{if(S.selInt<0){labelInput.value='';return;}S.labels[S.selInt]=labelInput.value;tierChanged();});
+$('bAdd').onclick=()=>addBoundary(S.cursor);$('bDel').onclick=()=>removeBoundary(S.selBound);
+let resetArmed=0;$('bReset').onclick=()=>{const b=$('bReset');if(!resetArmed){b.textContent='Click again to clear';resetArmed=setTimeout(()=>{resetArmed=0;b.textContent='Clear tier';},3000);return;}
+ clearTimeout(resetArmed);resetArmed=0;b.textContent='Clear tier';S.bounds=[];S.labels=[''];S.selInt=-1;S.selBound=-1;tierChanged();};
+
+document.addEventListener('keydown',e=>{const ae=document.activeElement,inLabel=ae===labelInput;
+ if(ae&&!inLabel&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'))return;
+ if(e.key==='Tab'){e.preventDefault();playSel();}
+ else if(e.key==='Escape')stop();
+ else if(e.key==='Enter'){e.preventDefault();addBoundary(S.cursor);}
+ else if((e.key==='Delete'||e.key==='Backspace')&&!inLabel&&S.selBound>=0){e.preventDefault();removeBoundary(S.selBound);}});
+for(const b of document.querySelectorAll('button'))b.addEventListener('click',()=>b.blur());
+for(const c of document.querySelectorAll('input[type=checkbox]'))c.addEventListener('change',()=>{c.blur();drawAll();});
+
+// ---------- checking ----------
+$('bCheck').onclick=()=>{const out=$('segRes');if(!S.key){out.innerHTML='<span class="small">No answer key is loaded for this sound.</span>';return;}
+ const tol=Math.max(1,+$('tol').value||20)/1000,K=S.key,B=S.bounds,pairs=[];
+ K.bounds.forEach((kb,i)=>B.forEach((sb,j)=>{const d=sb-kb;if(Math.abs(d)<=tol)pairs.push({i,j,d});}));pairs.sort((p,q)=>Math.abs(p.d)-Math.abs(q.d));
+ const ki=K.bounds.map(()=>-1),sj=B.map(()=>-1),kd=[];for(const p of pairs)if(ki[p.i]<0&&sj[p.j]<0){ki[p.i]=p.j;sj[p.j]=p.i;kd[p.i]=p.d;}
+ const nm=i=>`${K.labels[i]||'silence'} | ${K.labels[i+1]||'silence'}`;
+ const labs=[];K.labels.forEach((lab,i)=>{if(!lab)return;const a=i?K.bounds[i-1]:0,b=i<K.bounds.length?K.bounds[i]:S.dur,got=S.labels[intervalAt((a+b)/2)]||'';labs.push({lab,got,ok:got.trim().toLowerCase()===lab.trim().toLowerCase()});});
+ S.check={sj};drawTier();
+ const nb=ki.filter(v=>v>=0).length,nl=labs.filter(l=>l.ok).length,extra=B.filter((b,j)=>sj[j]<0),ms=Math.round(tol*1000);
+ let h=`<b>Boundaries: ${nb} of ${K.bounds.length} within ${ms} ms. Labels: ${nl} of ${labs.length} correct.</b><ul>`;
+ K.bounds.forEach((b,i)=>{h+=ki[i]>=0?`<li class="ok">✓ ${esc(nm(i))}: ${(r=>r===0?'0':(kd[i]>0?'+':'−')+r)(Math.round(Math.abs(kd[i])*1000))} ms</li>`:`<li class="bad">✗ ${esc(nm(i))}: no boundary within ${ms} ms</li>`;});
+ if(extra.length)h+=`<li class="bad">✗ ${extra.length} extra boundar${extra.length>1?'ies':'y'} (orange in the tier)</li>`;
+ for(const l of labs)h+=l.ok?`<li class="ok">✓ label ${esc(l.lab)}</li>`:`<li class="bad">✗ expected ${esc(l.lab)}, found ${l.got?esc(l.got):'nothing'}</li>`;
+ out.innerHTML=h+'</ul><div class="small">+ means your boundary is later than the key. Tick “Show answer key” to compare in the tier.</div>';};
+$('bMeas').onclick=()=>{const r=S.measRef,out=$('measRes');if(!r||r[0]==null){out.textContent='Reference not available yet.';return;}
+ const v=[+$('mF1').value,+$('mF2').value],row=(n,val,ref)=>{if(!val)return `<li class="bad">Enter a value for ${n}.</li>`;const d=(val-ref)/ref;return Math.abs(d)<=0.1?`<li class="ok">✓ ${n} ${Math.round(val)} Hz is within 10% of the reference (${Math.round(ref)} Hz).</li>`:`<li class="bad">✗ ${n} ${Math.round(val)} Hz is ${Math.round(Math.abs(d)*100)}% ${d>0?'above':'below'} the reference. Check your selection covers only the middle of a.</li>`;};
+ out.innerHTML='<ul>'+row('F1',v[0],r[0])+row('F2',v[1],r[1])+'</ul>';};
+
+// ---------- TextGrid ----------
+function textGrid(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"',n=S.labels.length;
+ let o=`File type = "ooTextFile"\nObject class = "TextGrid"\n\nxmin = 0 \nxmax = ${S.dur} \ntiers? <exists> \nsize = 1 \nitem []: \n    item [1]:\n        class = "IntervalTier" \n        name = "segments" \n        xmin = 0 \n        xmax = ${S.dur} \n        intervals: size = ${n} \n`;
+ for(let i=0;i<n;i++){const [a,b]=intv(i);o+=`        intervals [${i+1}]:\n            xmin = ${a} \n            xmax = ${b} \n            text = ${q(S.labels[i])} \n`;}return o;}
+$('bTG').onclick=()=>{const t=$('tgOut');t.hidden=!t.hidden;t.value=textGrid();$('bTG').textContent=t.hidden?'Show TextGrid':'Hide TextGrid';};
+$('bCopy').onclick=async()=>{const b=$('bCopy');try{await navigator.clipboard.writeText(textGrid());b.textContent='Copied';}catch(e){const t=$('tgOut');t.hidden=false;t.value=textGrid();t.select();b.textContent='Copy refused: select the text below';}setTimeout(()=>b.textContent='Copy TextGrid',2500);};
+function parseTextGrid(txt){const k=txt.indexOf('"IntervalTier"');if(k<0)throw new Error('no interval tier found');
+ const rest=txt.slice(k+14).replace(/\[\s*\d+\s*\]/g,''),re=/"((?:[^"]|"")*)"|(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/g,tok=[];let m;
+ while((m=re.exec(rest))){tok.push(m[1]!==undefined?{s:m[1].replace(/""/g,'"')}:{n:+m[2]});}
+ const n=tok[3]&&tok[3].n;if(!(n>0))throw new Error('could not read the intervals');const bounds=[],labels=[];
+ for(let i=0;i<n;i++){const b=tok[5+3*i],c=tok[6+3*i];if(!b||!c||c.s===undefined)throw new Error('interval '+(i+1)+' is malformed');labels.push(c.s);if(i<n-1)bounds.push(b.n);}
+ return {bounds,labels};}
+async function readText(f){const ab=await f.arrayBuffer(),u=new Uint8Array(ab);
+ if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(ab);if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder('utf-16be').decode(ab);return new TextDecoder('utf-8').decode(ab);}
+$('fSound').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const msg=$('instrMsg');
+ try{const ac=getAC();const buf=await ac.decodeAudioData(await f.arrayBuffer());const n=buf.length,x=new Float32Array(n);
+  for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/buf.numberOfChannels;}
+  setSound(x,buf.sampleRate,false);msg.textContent=`Loaded ${f.name} (${(n/buf.sampleRate).toFixed(2)} s). Load a TextGrid to enable the segmentation check.`;}
+ catch(err){msg.textContent='Could not read that sound file: '+err.message;}});
+$('fKey').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const msg=$('instrMsg');
+ try{const k=parseTextGrid(await readText(f));S.key={bounds:k.bounds.filter(b=>b>0&&b<S.dur),labels:k.labels};if(S.key.labels.length!==S.key.bounds.length+1)throw new Error('the key does not match this sound’s length');S.check=null;$('segRes').innerHTML='';drawTier();msg.textContent=`Answer key loaded from ${f.name}: ${k.labels.length} intervals.`;}
+ catch(err){msg.textContent='Could not use that TextGrid: '+err.message;}});
+$('bBuiltin').onclick=()=>{setSound(synthToken(16000),16000,true);$('instrMsg').textContent='Back to the built-in sound.';};
+
+new ResizeObserver(resize).observe(document.querySelector('.editor'));
+setSound(synthToken(16000),16000,true);
+}
+</script>
+</body>
+</html>
